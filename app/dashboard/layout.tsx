@@ -7,7 +7,7 @@ import { ProjectAccessProvider, useMyAccess } from "@/hooks/useProjectAccess";
 import { AccessGate } from "@/components/access/AccessGate";
 import { useAuth } from "@/hooks/useAuth";
 import { roleOf } from "@/lib/auth/home";
-// import { useLiveUpdates } from "@/hooks/useLiveUpdates";
+import { AppLoader } from "@/components/brand/AppLoader";
 
 /**
  * Hides the scrollbar itself. Scrolling still works the normal ways: mouse wheel, trackpad, touch, and the
@@ -30,7 +30,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   // What this person may do (company-wide): decides the menu, the pages and the buttons. Not asked for a client.
   const access = useMyAccess({ enabled: !roleSaysClient });
   const isClient = roleSaysClient || access.isClientAccount;
-  // useLiveUpdates(!!user && !isClient); // the bell and the client payments page update by themselves
+
 
   // replace, not push: the back button shouldn't return to a page the account can't use
   // Not signed in (for example the installed app opening on /dashboard): to the sign-in page, back here after
@@ -43,13 +43,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }, [isClient, router]);
 
   // Still checking who this is, signed out (on the way to sign in), or a client (on the way to their portal)
-  if (isUserLoading || !user || isClient) return <div aria-busy="true" className="min-h-dvh bg-[#F7F7F5]" />;
+  if (isUserLoading || !user || isClient) return <AppLoader />;
 
   return (
     <ProjectAccessProvider value={access}>
       <div className="min-h-dvh bg-[#F7F7F5] text-stone-950 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
         <TopBar />
-      
         <div className="lg:min-h-0 lg:flex-1">
           <main
             id="main-content"
