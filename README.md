@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# projecTracker: frontend
 
-## Getting Started
+The web app for projecTracker: projects, material estimates, project files, materials, labour, equipment and general expenses, all in one place. It can also be installed as an app on a phone or computer.
 
-First, run the development server:
+Built with Next.js (App Router), React Query and Tailwind CSS.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Run it on your computer
+
+1. Install the packages:
+   ```
+   npm install
+   ```
+2. Make a file called `.env.local` in this folder (see **Settings** below).
+3. Start it:
+   ```
+   npm run dev
+   ```
+4. Open http://localhost:3000
+
+The backend must be running too (see the backend README).
+
+## Settings (`.env.local`)
+
+| Name | What it is | Example |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Where the backend is | `http://localhost:4000/api/v1` |
+| `NEXT_PUBLIC_SITE_URL` | This app's own address, used for the link card on WhatsApp and Twitter | `https://projectracker.vercel.app` |
+| `NEXT_PUBLIC_COMPANY_NAME` | Company name shown on the dashboard (optional) | `Street House` |
+
+## Put it online
+
+It is hosted on Vercel and deploys by itself when you push to GitHub. Add the same settings in Vercel under Project Settings › Environment Variables.
+
+```
+npm run build   # check it builds before pushing
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Where things are
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Folder | What is in it |
+|---|---|
+| `app/` | The pages: sign in, sign up, forgot password, dashboard, BOQ, admin |
+| `components/workspace/` | A project and its tabs: Overview, Material estimate, Project files, Materials, Labour, Equipment, General |
+| `components/boq/` | The BOQ editor and its print view |
+| `components/admin/` | The admin page (who can do what) |
+| `components/dashboard/` | The top bar, recent activity and the project tiles |
+| `components/brand/` | The logo and the loading screen |
+| `hooks/` | Data loading and saving (React Query) |
+| `lib/` | Calls to the backend, and shared helpers |
+| `public/` | The logo, app icons and the offline page |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## The installed app
 
-## Learn More
+`app/manifest.ts` and `public/sw.js` make it installable. Install it from the account menu (top right) › **Install app**.
 
-To learn more about Next.js, take a look at the following resources:
+After a deploy, an installed app picks up the new version the next time it is opened. Nothing is cached on `localhost`, so changes show straight away while you work.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Developer contact
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Abhishek Kumar: [abhishekkp1721@hotmail.com](mailto:abhishekkp1721@hotmail.com)
