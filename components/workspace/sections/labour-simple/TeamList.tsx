@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { FiArchive, FiChevronDown, FiChevronUp, FiClipboard, FiCreditCard, FiEdit2, FiPaperclip, FiPlus, FiX } from "react-icons/fi";
+import { FiArchive, FiChevronDown, FiChevronUp, FiClipboard, FiCreditCard, FiEdit2, FiPaperclip, FiPlus, FiPrinter, FiX } from "react-icons/fi";
+import { PrintArea } from "@/components/utilites/PrintArea";
+import { useProjectHub } from "@/hooks/useProjectHub";
 import { useArchiveBill, useArchivePayment, useArchivePerson, usePerson, useSaveBill, useSaveTeamPayment, useTeam } from "@/hooks/useLabourSimple";
 import { describeError } from "@/lib/api";
 import type { Bill, BillPay, PersonDetail, TeamRow } from "@/lib/labour/simple";
@@ -393,26 +395,44 @@ function BillsPanel({ projectId, p }: { projectId: string; p: TeamRow }) {
                 </div>
             </div>
 
-            {d.data && bills.length + pays.length > 0 && <Statement bills={bills} pays={pays} />}
+            {d.data && bills.length + pays.length > 0 && <Statement projectId={projectId} name={name} bills={bills} pays={pays} />}
         </div>
     );
 }
 
-/** Bills (on their To date) and payments by date, newest first, with what was left after each */
-function Statement({ bills, pays }: { bills: Bill[]; pays: BillPay[] }) {
+type StatementRow = { key: string; date: string; what: string; bill: number; paid: number; left: number };
+
+/** Bills (on their To date) and payments by date, oldest first, with what was left after each */
+function statementRows(bills: Bill[], pays: BillPay[]): StatementRow[] {
     const events = [
         ...bills.map((b) => ({ key: `b${b.id}`, date: b.to, what: `Bill ${periodText(b.from, b.to)}`, bill: b.amount, paid: 0 })),
         ...pays.map((x) => ({ key: `p${x.id}`, date: x.date, what: x.remark ? `Payment · ${x.remark}` : "Payment", bill: 0, paid: x.amount })),
     ].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.bill ? -1 : 1)); // same day: the bill first
     // What was left after each line: the line before it, plus this bill, minus this payment
-    const rows = events
-        .reduce<((typeof events)[number] & { left: number })[]>((acc, e) => [...acc, { ...e, left: r2((acc.length ? acc[acc.length - 1].left : 0) + e.bill - e.paid) }], [])
-        .reverse();
+    return events.reduce<StatementRow[]>((acc, e) => [...acc, { ...e, left: r2((acc.length ? acc[acc.length - 1].left : 0) + e.bill - e.paid) }], []);
+}
+
+const leftText = (left: number) => (left < 0 ? `Ahead ${money(-left)}` : money(left));
+
+/** The statement on screen (newest first), with a Print button for the paper copy */
+function Statement({ projectId, name, bills, pays }: { projectId: string; name: string; bills: Bill[]; pays: BillPay[] }) {
+    const [printing, setPrinting] = useState(false);
+    const oldestFirst = statementRows(bills, pays);
+    const rows = [...oldestFirst].reverse();
     return (
         <div className="overflow-hidden rounded-xl border border-[#E8E8E6] bg-white">
-            <p className="bg-[#F7F7F5] px-4 py-2 text-sm font-semibold text-[#111111]">
-                Statement <span className="hidden text-xs font-normal text-[#666666] sm:inline">· bills and payments by date, with what was left after each</span>
-            </p>
+            <div className="flex items-center justify-between gap-2 bg-[#F7F7F5] px-4 py-2">
+                <p className="text-sm font-semibold text-[#111111]">
+                    Statement <span className="hidden text-xs font-normal text-[#666666] sm:inline">· bills and payments by date, with what was left after each</span>
+                </p>
+                <button
+                    type="button"
+                    onClick={() => setPrinting(true)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E8E8E6] bg-white px-2.5 py-1 text-xs font-medium text-[#111111] hover:bg-[#F1F1EF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                >
+                    <FiPrinter aria-hidden /> Print
+                </button>
+            </div>
             <table className="w-full text-sm">
                 <thead>
                     <tr className="text-xs text-[#666666]">
@@ -434,13 +454,78 @@ function Statement({ bills, pays }: { bills: Bill[]; pays: BillPay[] }) {
                             <td className="hidden px-2 py-2 text-right tabular-nums sm:table-cell">{r.bill ? money(r.bill) : ""}</td>
                             <td className="hidden px-2 py-2 text-right tabular-nums text-[#0F6E56] sm:table-cell">{r.paid ? money(r.paid) : ""}</td>
                             <td className={`whitespace-nowrap px-3 py-2 sm:px-4 text-right font-semibold tabular-nums ${r.left < 0 ? "text-[#0F6E56]" : "text-[#854F0B]"}`}>
-                                {r.left < 0 ? `Ahead ${money(-r.left)}` : money(r.left)}
+                                {leftText(r.left)}
                             </td>
                         </tr>
                     ))}
                 </tbody>
             </table>
+            {printing && <StatementPrint projectId={projectId} name={name} rows={oldestFirst} onDone={() => setPrinting(false)} />}
         </div>
+    );
+}
+
+const pth = "border-b-2 border-black py-2 pr-3 text-left font-semibold";
+const ptd = "border-b border-stone-300 py-1.5 pr-3 align-top";
+
+/** The paper copy: project and person at the top, every line oldest first, and the totals at the bottom */
+function StatementPrint({ projectId, name, rows, onDone }: { projectId: string; name: string; rows: StatementRow[]; onDone: () => void }) {
+    const hub = useProjectHub(projectId);
+    const project = hub.data?.project;
+    const billed = r2(rows.reduce((s, r) => s + r.bill, 0));
+    const paid = r2(rows.reduce((s, r) => s + r.paid, 0));
+    const left = r2(billed - paid);
+    const today = todayYmd();
+    return (
+        <PrintArea id="labour-statement-print" title={`${name} statement ${longDay(today)}`} onDone={onDone}>
+            <div className="flex items-end justify-between border-b-2 border-black pb-3">
+                <div>
+                    <p className="text-xl font-bold">Labour statement: {name}</p>
+                    <p className="mt-0.5 text-sm">
+                        {project?.number && <span className="font-mono">{project.number} · </span>}
+                        {project?.title ?? ""}
+                        {project?.firmName ? ` · ${project.firmName}` : ""}
+                    </p>
+                </div>
+                <p className="text-sm">Printed {longDay(today)}</p>
+            </div>
+
+            <table className="mt-5 w-full border-collapse text-sm">
+                <thead>
+                    <tr>
+                        <th className={pth}>Date</th>
+                        <th className={pth}>What</th>
+                        <th className={`${pth} text-right`}>Bill</th>
+                        <th className={`${pth} text-right`}>Paid</th>
+                        <th className={`${pth} pr-0 text-right`}>Left</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((r) => (
+                        <tr key={r.key}>
+                            <td className={`${ptd} whitespace-nowrap`}>{longDay(r.date)}</td>
+                            <td className={ptd}>{r.what}</td>
+                            <td className={`${ptd} whitespace-nowrap text-right tabular-nums`}>{r.bill ? money(r.bill) : ""}</td>
+                            <td className={`${ptd} whitespace-nowrap text-right tabular-nums`}>{r.paid ? money(r.paid) : ""}</td>
+                            <td className={`${ptd} whitespace-nowrap pr-0 text-right font-semibold tabular-nums`}>{leftText(r.left)}</td>
+                        </tr>
+                    ))}
+                </tbody>
+                <tfoot>
+                    <tr className="font-bold">
+                        <td className="border-t-2 border-black py-2 pr-3" colSpan={2}>Total</td>
+                        <td className="border-t-2 border-black py-2 pr-3 text-right tabular-nums">{money(billed)}</td>
+                        <td className="border-t-2 border-black py-2 pr-3 text-right tabular-nums">{money(paid)}</td>
+                        <td className="border-t-2 border-black py-2 text-right tabular-nums">{left < 0 ? `Ahead ${money(-left)}` : `${money(left)} to pay`}</td>
+                    </tr>
+                </tfoot>
+            </table>
+
+            <div className="mt-16 flex justify-between text-sm">
+                <p className="w-48 border-t border-black pt-1 text-center">Received by</p>
+                <p className="w-48 border-t border-black pt-1 text-center">Paid by</p>
+            </div>
+        </PrintArea>
     );
 }
 
